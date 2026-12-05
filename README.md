@@ -7,12 +7,16 @@ A userscript by **boris020** that makes [24Scope](https://24scope.zedruc.net) lo
 **[Install the script](https://github.com/borisaaaa/24scope-vatger-langen/releases/latest/download/24scope-vatger.user.js)** (you need Tampermonkey first, see below)
 
 <!-- auto:version -->
-Current version: **1.2.12**
+Current version: **1.2.13**
 <!-- /auto:version -->
 
 ## Latest changes
 
 <!-- auto:changelog -->
+**1.2.13**
+
+- Own font: no longer squeezed too narrow (customFontWidth 1.0 by default), so a real EuroScope font keeps its own width. Lower customFontWidth to narrow a wide font again
+
 **1.2.12**
 
 - Sector indicator (SI) as in Langen: the short code of the station that has the track, or the next station / frequency while you have it (the earlier version put this only in the VATUK build by mistake)
@@ -28,10 +32,6 @@ Current version: **1.2.12**
 **1.2.9**
 
 - Stand filling now works in every style (shared code); as observer the found stand shows grey, as controller it is saved
-
-**1.2.8**
-
-- Test setting standLocalTest: shows the found stand as a value in your own departure list (local only, nothing sent to the server), to check the stand finder while observing
 <!-- /auto:changelog -->
 
 Older versions are listed under [Releases](https://github.com/borisaaaa/24scope-vatger-langen/releases).
@@ -169,7 +169,7 @@ The general settings, shared with the other versions:
 | `clamColor` | `'#F2E04A'` | yellow CLAM warning |
 | `clamThresholdFt` | `300` | CLAM when this far from the cleared level and not moving towards it |
 | `customFont` | `true` | drag a font file (.ttf / .otf) onto the 24Scope page to use it for the tags, lists and menus; it is kept in this browser only. Drag another one to replace it; false = 24Scope's own font |
-| `customFontWidth` | `0.85` | radar text in your own font takes this much of its normal width, closer to EuroScope (1 = as the font is). The letters keep their shape; only the space between them shrinks |
+| `customFontWidth` | `1.0` | radar text in your own font takes this much of its normal width (1 = the font's own width, best for a real EuroScope font). Below 1 narrows a wide font by taking space out between the letters, so they keep their shape |
 | `customFontSharp` | `true` | radar text in your own font is put on whole pixels, which makes it sharper |
 | `customFontCrisp` | `0.5` | edges of GROUND tag text in your own font: 0 = soft (browser), 1 = hard pixels like EuroScope, in between = sharper but smooth |
 | `customFontCrispAir` | `0.2` | the same for AIRBORNE tags and other radar text (smaller text looks blocky sooner, so softer by default) |
