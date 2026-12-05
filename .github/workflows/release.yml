@@ -113,8 +113,8 @@ jobs:
           put("changelog", changes or "No changes listed.")
           # Install links: the copy attached to the newest release. That address always gives the newest version
           # at once (the raw file address is cached by GitHub for 5 minutes).
-          latest = "https://github.com/borisaaaa/24scope-vatger/releases/latest/download/24scope-vatger.user.js"
-          readme = re.sub(r"https://raw\.githubusercontent\.com/borisaaaa/24scope-vatger/main/24scope-vatger\.user\.js(\?v=[\w.\-]*)?", latest, readme)
+          latest = "https://github.com/borisaaaa/24scope-vatger-langen/releases/latest/download/24scope-vatger.user.js"
+          readme = re.sub(r"https://raw\.githubusercontent\.com/borisaaaa/24scope-vatger-langen/main/24scope-vatger\.user\.js(\?v=[\w.\-]*)?", latest, readme)
           open(README, "w", encoding="utf-8").write(readme)
           print("README updated for", version)
           PY
