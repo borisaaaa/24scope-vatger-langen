@@ -7,12 +7,16 @@ A userscript by **boris020** that makes [24Scope](https://24scope.zedruc.net) lo
 **[Install the script](https://github.com/borisaaaa/24scope-vatger-langen/releases/latest/download/24scope-vatger.user.js)** (you need Tampermonkey first, see below)
 
 <!-- auto:version -->
-Current version: **1.2.6**
+Current version: **1.2.7**
 <!-- /auto:version -->
 
 ## Latest changes
 
 <!-- auto:changelog -->
+**1.2.7**
+
+- QDM (double-click on the map): the headings at the line ends are shown again
+
 **1.2.6**
 
 - Wake category taken from 24Scope's aircraft table when the tag item is empty (M shows while hovered, L / H / J always)
@@ -28,11 +32,6 @@ Current version: **1.2.6**
 **1.2.3**
 
 - Stand found on the map is shown in grey in the departure list; as observer it is not saved (24Scope does not allow that), so it no longer flickers
-
-**1.2.2**
-
-- Stand finder works in airport map units (also when the canvas is scaled for the screen) and is a little less strict
-- Only the airport maps get the light filter, not the aircraft icons
 <!-- /auto:changelog -->
 
 Older versions are listed under [Releases](https://github.com/borisaaaa/24scope-vatger-langen/releases).

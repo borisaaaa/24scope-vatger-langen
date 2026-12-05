@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         24Scope – VATGER Langen Radar style
 // @namespace    https://24scope.zedruc.net/vatger
-// @version      1.2.6
+// @version      1.2.7
 // @description  Makes 24Scope look like the VATSIM Germany Langen Radar (EDGG) EuroScope TopSky profile (Langen Radar sector only): light grey radar, tags coloured by state, Langen tag layout, light TopSky menus and lists.
 // @author       boris020
 // @homepageURL  https://github.com/borisaaaa/24scope-vatger-langen
@@ -17,6 +17,8 @@
 // The release notes and the "Latest changes" part of the README are taken from this block.
 // Newest version first; one "// - ..." line per change.
 //
+// 1.2.7
+// - QDM (double-click on the map): the headings at the line ends are shown again
 // 1.2.6
 // - Wake category taken from 24Scope's aircraft table when the tag item is empty (M shows while hovered, L / H / J always)
 // 1.2.5
@@ -1242,7 +1244,7 @@
         /(\w+)\['fillStyle'\]=(\w+)\['value'\]\['radar'\]\['primaryColor'\],\1\['fillText'\]\((\w+),(\w+),0x0\)/,
         (m, ctx, u, txt, x) => `${ctx}['fillStyle']=${q},` +
           (VATUK ? `(window.__vatukLbl&&window.__vatukLbl(${ctx},${txt},${x},0x0,'end'))||` : '') +
-          (VATGER ? `0x0` : `${ctx}['fillText'](${txt},${x},0x0)`));   // VATGER (TopSky): no headings at the line ends
+          `${ctx}['fillText'](${txt},${x},0x0)`);
       apply('heading tool label colour',
         /(\w+)\['fillStyle'\]=(\w+)\['value'\]\['radar'\]\['primaryColor'\],\1\['fillText'\]\((\w+),(\w+)\['x'\],\4\['y'\]\),\1\['restore'\]\(\);\}/,
         (m, ctx, u, lbl, pos) => `${ctx}['fillStyle']=${qdmArg ? free(qdmArg) + '?' + q + ':' + c : c},` +
