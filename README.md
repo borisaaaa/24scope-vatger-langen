@@ -1,1 +1,0 @@
-# 24scope-vatger-langen
