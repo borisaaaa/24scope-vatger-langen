@@ -7,12 +7,16 @@ A userscript by **boris020** that makes [24Scope](https://24scope.zedruc.net) lo
 **[Install the script](https://github.com/borisaaaa/24scope-vatger-langen/releases/latest/download/24scope-vatger.user.js)** (you need Tampermonkey first, see below)
 
 <!-- auto:version -->
-Current version: **1.2.5**
+Current version: **1.2.6**
 <!-- /auto:version -->
 
 ## Latest changes
 
 <!-- auto:changelog -->
+**1.2.6**
+
+- Wake category taken from 24Scope's aircraft table when the tag item is empty (M shows while hovered, L / H / J always)
+
 **1.2.5**
 
 - Links and updates point to the 24scope-vatger-langen repository
@@ -29,10 +33,6 @@ Current version: **1.2.5**
 
 - Stand finder works in airport map units (also when the canvas is scaled for the screen) and is a little less strict
 - Only the airport maps get the light filter, not the aircraft icons
-
-**1.2.1**
-
-- Stand filled in automatically for every airport: the script reads the stand numbers from 24Scope's airport map and gives a departure standing still on the ground (no status yet) the stand it stands on
 <!-- /auto:changelog -->
 
 Older versions are listed under [Releases](https://github.com/borisaaaa/24scope-vatger-langen/releases).

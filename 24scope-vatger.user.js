@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         24Scope – VATGER Langen Radar style
 // @namespace    https://24scope.zedruc.net/vatger
-// @version      1.2.5
+// @version      1.2.6
 // @description  Makes 24Scope look like the VATSIM Germany Langen Radar (EDGG) EuroScope TopSky profile (Langen Radar sector only): light grey radar, tags coloured by state, Langen tag layout, light TopSky menus and lists.
 // @author       boris020
 // @homepageURL  https://github.com/borisaaaa/24scope-vatger-langen
@@ -17,6 +17,8 @@
 // The release notes and the "Latest changes" part of the README are taken from this block.
 // Newest version first; one "// - ..." line per change.
 //
+// 1.2.6
+// - Wake category taken from 24Scope's aircraft table when the tag item is empty (M shows while hovered, L / H / J always)
 // 1.2.5
 // - Links and updates point to the 24scope-vatger-langen repository
 // 1.2.4
@@ -748,6 +750,20 @@
     for (const x of native.indicators || []) { const m = /(?:^|\D)(\d{4})(?:\D|$)/.exec(String(x.text || '')); if (m) return m[1]; }
     return '';
   }
+  // Wake category from 24Scope's aircraft table (by the in-game type name, or the ICAO code).
+  const wakeCache = new Map();
+  function wakeOf(a) {
+    const key = String(a.aircraftType || '');
+    if (wakeCache.has(key)) return wakeCache.get(key);
+    let w = '';
+    try {
+      const t = window.__acTable;
+      const e = Array.isArray(t) && (t.find((x) => x && x.name === key) || t.find((x) => x && x.icao === key));
+      if (e && /^[LMHJ]$/.test(e.w)) w = e.w;
+    } catch (e) {}
+    if (window.__acTable) wakeCache.set(key, w);
+    return w;
+  }
   function buildVatgerAir(tag, native, h) {
     const a = tag.aircraft, cd = a.controllerData || {}, fp = a.flightplan || {};
     const f = nativeMap(native);
@@ -778,8 +794,9 @@
     }
     if (detail) row1.push({ ...(take('aircraft_type') || { id: 'aircraft_type' }), text: typeOf(a, h), dim: false });
     const wtc = take('wake_turbulence_category');
-    const w = shown(wtc) ? String(wtc.text).trim().toUpperCase() : '';
-    if (w && (detail || /^[LHJ]$/.test(w))) row1.push({ ...wtc, text: w, color: /^[LHJ]$/.test(w) ? G.warning : undefined, dim: false });
+    let w = shown(wtc) && !wtc.dim ? String(wtc.text).trim().toUpperCase() : '';
+    if (!/^[LMHJ]$/.test(w)) w = wakeOf(a);
+    if (w && (detail || /^[LHJ]$/.test(w))) row1.push({ ...(wtc || { id: 'wake_turbulence_category' }), text: w, color: /^[LHJ]$/.test(w) ? G.warning : undefined, dim: false });
     const gsv = a.groundSpeed != null ? a.groundSpeed : (a.speed || 0);
     row1.push({ ...(take('ground_speed') || { id: 'ground_speed' }), text: (G.speedDigits || 2) === 2 ? pad(gsv / 10, 2) : pad(gsv, 3), dim: false });
     if (detail) row1.push({ id: 'flightplan_extra', text: '+' });
@@ -959,7 +976,10 @@
       // The function 24Scope uses to save a stand (the STAND popup's input), and its world -> screen function.
       const standFn = find(/'input':\{'placeholder':'stand','value':[\w$]+,'submit':([\w$]+)=>([\w$]+)\([\w$]+,\1\)\}/, 2);
       report.push(`info   pilot list=${pilots} stand setter=${standFn} screen=${vVar}`);
-      var __expose = (pilots ? `window.__pilots=${pilots};` : '') + (standFn ? `window.__setStandFn=${standFn};` : '') + (vVar ? `window.__toScreen=${vVar};` : '');
+      // 24Scope's aircraft table ({name, icao, w = wake category, iconScale}), for the wake category of every type.
+      const acTable = find(/([\w$]+)=\[\{'name':'[^']*','icao':'[^']*','w':'[A-Z]'/);
+      report.push(`info   aircraft table=${acTable}`);
+      var __expose = (acTable ? `window.__acTable=${acTable};` : '') + (pilots ? `window.__pilots=${pilots};` : '') + (standFn ? `window.__setStandFn=${standFn};` : '') + (vVar ? `window.__toScreen=${vVar};` : '');
       report.push(`info   helpers types=${types} tagColor=${tagColorVar}`);
       apply('tag layout (' + SETTINGS.tagStyle + (SETTINGS.groundTags ? ' + ground' : '') + ')',
         /get\['rows'\]\(\)\{/,
