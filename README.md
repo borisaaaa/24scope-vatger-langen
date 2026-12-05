@@ -7,31 +7,31 @@ A userscript by **boris020** that makes [24Scope](https://24scope.zedruc.net) lo
 **[Install the script](https://github.com/borisaaaa/24scope-vatger-langen/releases/latest/download/24scope-vatger.user.js)** (you need Tampermonkey first, see below)
 
 <!-- auto:version -->
-Current version: **1.2.7**
+Current version: **1.2.12**
 <!-- /auto:version -->
 
 ## Latest changes
 
 <!-- auto:changelog -->
-**1.2.7**
+**1.2.12**
 
-- QDM (double-click on the map): the headings at the line ends are shown again
+- Sector indicator (SI) as in Langen: the short code of the station that has the track, or the next station / frequency while you have it (the earlier version put this only in the VATUK build by mistake)
 
-**1.2.6**
+**1.2.11**
 
-- Wake category taken from 24Scope's aircraft table when the tag item is empty (M shows while hovered, L / H / J always)
+- Sector indicator: shows the short code of the station that has the track (IBCC_CTR -> BCC), or the next station while you have it; the next frequency appears next to it during a handoff
 
-**1.2.5**
+**1.2.10**
 
-- Links and updates point to the 24scope-vatger-langen repository
+- Stand: as observer only one save is attempted, so there is no stack of "Observers cannot make changes" messages
 
-**1.2.4**
+**1.2.9**
 
-- Aircraft menu: Free is the first item under More
+- Stand filling now works in every style (shared code); as observer the found stand shows grey, as controller it is saved
 
-**1.2.3**
+**1.2.8**
 
-- Stand found on the map is shown in grey in the departure list; as observer it is not saved (24Scope does not allow that), so it no longer flickers
+- Test setting standLocalTest: shows the found stand as a value in your own departure list (local only, nothing sent to the server), to check the stand finder while observing
 <!-- /auto:changelog -->
 
 Older versions are listed under [Releases](https://github.com/borisaaaa/24scope-vatger-langen/releases).
@@ -123,7 +123,7 @@ The colours and options of the Langen Radar style are in the `vatger: {` part of
 | `notified` | `'#0F78C8'` | tags in your airspace that you have not assumed (notified / coordinated) |
 | `unconcerned` | `'#C87DAA'` | tags outside your airspace |
 | `optional` | `'#8C8C8C'` | grey items: climb rate, values not set yet, items shown only while hovered |
-| `sectorIndicator` | `'#0F78C8'` | SI: next sector / unit |
+| `sectorIndicator` | `'#0F78C8'` | SI: next sector / unit (short code like BCC) |
 | `runway` | `'#008C00'` | confirmed arrival runway |
 | `warning` | `'#FAA200'` | L / H / J wake category, warnings |
 | `sqi` | `'#9B9B00'` | squawk indicator line |
@@ -139,6 +139,7 @@ The colours and options of the Langen Radar style are in the `vatger: {` part of
 | `groundColorMap` | `{ '#353535': '#D1D1D1', '#0e0e0e': '#C2C2C2', '#4e4e4e': '#B4B4B4' }` | Airport ground map as at Frankfurt: grass #E3E3E3, taxiways and aprons #D1D1D1, runways #B4B4B4, buildings #C2C2C2. 24Scope colour (as the console lists it, see below) -> Frankfurt colour. Fill this in from the console line "[VATGER Langen] ground map colours" (zoom in on an airport, wait 30 seconds, press F12). |
 | `groundIconAlpha` | `0.35` |  |
 | `autoStand` | `true` | fill in the stand of a departure standing still on the ground, from the stand numbers on the airport map |
+| `standLocalTest` | `false` | TEST only: show the found stand as a real (black) value in your own departure list, without sending anything to the server. For checking that the stand finder works while you are observing. Leave false in normal use |
 | `standMaxDistance` | `8` | how far (in airport map units) an aircraft may be from the stand number |
 | `groundImageFilter` | `'invert(1) hue-rotate(180deg)'` | makes 24Scope's dark airport pictures light (null = leave them dark)      // aircraft icons on the ground: faint, in the colour of the tag |
 | `autoGroundColours` | `true` | Until that is filled in: dark grey fills (24Scope's dark ground map) are made light automatically, the darkest as taxiway / apron, the middle ones as buildings, the lightest as runway. false = leave 24Scope's colours. |
@@ -178,7 +179,12 @@ The general settings, shared with the other versions:
 | `euroscopeWindows` | `true` | EuroScope-style list windows, and the tag lists / menus in the TopSky colours |
 | `callsignMenuRightClickOnly` | `true` | the aircraft menu opens with a RIGHT click on the callsign only; a left-click does nothing, so double-clicking a ground callsign just expands the tag |
 | `callsignMenuMore` | `true` |  |
-| `menuFree` | `true` | a "Free" item under More in the aircraft menu: does the same as Release       // aircraft menu (right-click the callsign) as in EuroScope: the main actions, then a "More" row that opens the rest when you hover it |
+| `menuFree` | `true` | a "Free" item under More in the aircraft menu: does the same as Release |
+| `autoStand` | `true` | Stand (departure list): fill in the stand of a departure standing still on the ground, read from the stand numbers on 24Scope's airport map. Works in every style. As ground / delivery it is saved and shared; as observer it is only shown in grey on your own screen. |
+| `standMaxDistance` | `8` | how far (in airport map units) an aircraft may be from a stand number |
+| `standLocalTest` | `false` | TEST only: show the found stand as a value in your own list, nothing sent to the server (for checking while observing). Leave false in normal use |
+| `siStationCode` | `true` | sector indicator: show the short code of the station that has the track (IBCC_CTR -> BCC), or the next station while you have it |
+| `siFrequency` | `true` | show the next frequency next to that code during a handoff (BCC 128.600) |
 | `callsignMenuMoreItems` | `['STAR', 'XFL', 'ARC', 'Status', 'Stand', 'Runway', 'SID', 'Scratchpad', 'Flight plan']` | Items of the aircraft menu that go under "More" (24Scope's own labels); everything else stays on top. |
 | `callsignMenuLabels` | `{ 'Scratchpad': 'RMK', 'Flight plan': 'FPL', 'Mark': 'Highlight', 'Unmark': 'Highlight' }` | Shorter EuroScope names for some items (24Scope label -> shown label). |
 | `remarkDot` | `true` | show a remark with a leading dot (.B35) instead of 24Scope's slash (/B35), in the tags and in the lists |

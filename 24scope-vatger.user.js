@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         24Scope – VATGER Langen Radar style
 // @namespace    https://24scope.zedruc.net/vatger
-// @version      1.2.7
+// @version      1.2.12
 // @description  Makes 24Scope look like the VATSIM Germany Langen Radar (EDGG) EuroScope TopSky profile (Langen Radar sector only): light grey radar, tags coloured by state, Langen tag layout, light TopSky menus and lists.
 // @author       boris020
 // @homepageURL  https://github.com/borisaaaa/24scope-vatger-langen
@@ -17,6 +17,16 @@
 // The release notes and the "Latest changes" part of the README are taken from this block.
 // Newest version first; one "// - ..." line per change.
 //
+// 1.2.12
+// - Sector indicator (SI) as in Langen: the short code of the station that has the track, or the next station / frequency while you have it (the earlier version put this only in the VATUK build by mistake)
+// 1.2.11
+// - Sector indicator: shows the short code of the station that has the track (IBCC_CTR -> BCC), or the next station while you have it; the next frequency appears next to it during a handoff
+// 1.2.10
+// - Stand: as observer only one save is attempted, so there is no stack of "Observers cannot make changes" messages
+// 1.2.9
+// - Stand filling now works in every style (shared code); as observer the found stand shows grey, as controller it is saved
+// 1.2.8
+// - Test setting standLocalTest: shows the found stand as a value in your own departure list (local only, nothing sent to the server), to check the stand finder while observing
 // 1.2.7
 // - QDM (double-click on the map): the headings at the line ends are shown again
 // 1.2.6
@@ -139,7 +149,7 @@
       notified: '#0F78C8',        // tags in your airspace that you have not assumed (notified / coordinated)
       unconcerned: '#C87DAA',     // tags outside your airspace
       optional: '#8C8C8C',        // grey items: climb rate, values not set yet, items shown only while hovered
-      sectorIndicator: '#0F78C8', // SI: next sector / unit
+      sectorIndicator: '#0F78C8', // SI: next sector / unit (short code like BCC)
       runway: '#008C00',          // confirmed arrival runway
       warning: '#FAA200',         // L / H / J wake category, warnings
       sqi: '#9B9B00',             // squawk indicator line
@@ -161,6 +171,7 @@
       groundColorMap: { '#353535': '#D1D1D1', '#0e0e0e': '#C2C2C2', '#4e4e4e': '#B4B4B4' },
       groundIconAlpha: 0.35,
       autoStand: true,            // fill in the stand of a departure standing still on the ground, from the stand numbers on the airport map
+      standLocalTest: false,      // TEST only: show the found stand as a real (black) value in your own departure list, without sending anything to the server. For checking that the stand finder works while you are observing. Leave false in normal use
       standMaxDistance: 8,        // how far (in airport map units) an aircraft may be from the stand number
       groundImageFilter: 'invert(1) hue-rotate(180deg)',   // makes 24Scope's dark airport pictures light (null = leave them dark)      // aircraft icons on the ground: faint, in the colour of the tag
       // Until that is filled in: dark grey fills (24Scope's dark ground map) are made light automatically, the darkest
@@ -193,7 +204,15 @@
     euroscopeWindows: true,       // EuroScope-style list windows, and the tag lists / menus in the TopSky colours
     callsignMenuRightClickOnly: true, // the aircraft menu opens with a RIGHT click on the callsign only; a left-click does nothing, so double-clicking a ground callsign just expands the tag
     callsignMenuMore: true,
-    menuFree: true,               // a "Free" item under More in the aircraft menu: does the same as Release       // aircraft menu (right-click the callsign) as in EuroScope: the main actions, then a "More" row that opens the rest when you hover it
+    menuFree: true,               // a "Free" item under More in the aircraft menu: does the same as Release
+    // Stand (departure list): fill in the stand of a departure standing still on the ground, read from the stand
+    // numbers on 24Scope's airport map. Works in every style. As ground / delivery it is saved and shared; as
+    // observer it is only shown in grey on your own screen.
+    autoStand: true,
+    standMaxDistance: 8,          // how far (in airport map units) an aircraft may be from a stand number
+    standLocalTest: false,        // TEST only: show the found stand as a value in your own list, nothing sent to the server (for checking while observing). Leave false in normal use
+    siStationCode: true,          // sector indicator: show the short code of the station that has the track (IBCC_CTR -> BCC), or the next station while you have it
+    siFrequency: true,            // show the next frequency next to that code during a handoff (BCC 128.600)
     // Items of the aircraft menu that go under "More" (24Scope's own labels); everything else stays on top.
     callsignMenuMoreItems: ['STAR', 'XFL', 'ARC', 'Status', 'Stand', 'Runway', 'SID', 'Scratchpad', 'Flight plan'],
     // Shorter EuroScope names for some items (24Scope label -> shown label).
@@ -241,6 +260,11 @@
   const V = SETTINGS.vatuk || {};
   const VATGER = SETTINGS.tagStyle === 'vatger';
   const G = SETTINGS.vatger || {};
+  const STAND = {
+    on: (VATGER && G.autoStand !== undefined ? G.autoStand : SETTINGS.autoStand) !== false,
+    maxDistance: (VATGER && G.standMaxDistance) || SETTINGS.standMaxDistance || 8,
+    localTest: (VATGER && G.standLocalTest !== undefined ? G.standLocalTest : SETTINGS.standLocalTest) === true,
+  };
   if (VATGER) {
     SETTINGS.groundIconColor = G.groundIcon || SETTINGS.groundIconColor;
     SETTINGS.groundDepColor = G.groundDep; SETTINGS.groundArrColor = G.groundArr; SETTINGS.groundTextColor = '#000000';
@@ -376,6 +400,7 @@
   `;
 
   const EUROSCOPE_CSS = `
+    input[data-es-standtest] { color: #777 !important; }
     .window { border: 1px solid #0B4136 !important; border-radius: 0 !important; box-shadow: none !important; }
     .window .title-bar { min-height: 0 !important; height: 14px !important; padding: 0 3px !important;
       background: #0B4136 !important; border-radius: 0 !important; }
@@ -500,14 +525,8 @@
 
     // Line 1: callsign; the next sector (short) or the frequency while a handoff is blinking.
     const row1 = [take('callsign') || { id: 'callsign', text: callsignOf(a) }];
-    const sec = take('next_sector_indicator');
-    if (shown(sec)) {
-      if (sec.dim) { if (detail) row1.push(sec); }
-      else if (detail || mine || sec.color || sec.blink) {
-        const parts = String(sec.text).trim().split(/\s+/);
-        row1.push({ ...sec, text: sec.blink && parts[1] ? parts[1] : parts[0], color: sec.color || SETTINGS.sectorItemColor });
-      }
-    }
+    const si1 = siField(a, mine, take('next_sector_indicator'), detail, SETTINGS.sectorItemColor);
+    if (si1) row1.push(si1);
 
     // Line 2: level + trend, cleared level, then exit level and rate.
     const vs = a.verticalSpeed || 0;
@@ -624,11 +643,9 @@
     const indicators = (native.indicators || []).filter((x) => x.id !== 'cleared_to_land');
 
     const row1 = [take('callsign') || { id: 'callsign', text: callsignOf(a) }];
-    const sec = take('next_sector_indicator');
-    if (shown(sec) && !sec.dim && (detail || mine || sec.color || sec.blink)) {
-      const parts = String(sec.text).trim().split(/\s+/);
-      row1.push({ ...sec, text: sec.blink && parts[1] ? parts[1] : parts[0] });
-    }
+    // Sector indicator: the short code of the controlling / next station, with its frequency during a handoff.
+    const siU = siField(a, mine, take('next_sector_indicator'), detail, null);
+    if (siU) row1.push(siU);
 
     const vs = a.verticalSpeed || 0;
     used.add('vertical_speed');
@@ -766,6 +783,48 @@
     if (window.__acTable) wakeCache.set(key, w);
     return w;
   }
+  // Short identifier of an ATC24 station: IBCC_CTR -> BCC, IRFD_TWR -> RFD, a frequency or short code stays as it is.
+  const stationId = (name) => {
+    const s = String(name || '').trim();
+    if (!s || /^\d/.test(s)) return s;
+    const base = s.split('_')[0];
+    return base.length >= 4 && /^I/.test(base) ? base.slice(1) : base;
+  };
+  // The station shown on the sector-indicator line:
+  //   you have the track   -> the next sector / the station you are handing off to
+  //   someone else has it  -> the station that has it
+  function sectorStation(a, mine) {
+    const cd = a.controllerData || {};
+    if (mine) {
+      let next = cd.handoffTo;
+      try { next = next || (a.tag && a.tag.getNextSectorStation && a.tag.getNextSectorStation()); } catch (e) {}
+      return next || '';
+    }
+    return cd.assumedBy || cd.handoffFrom || '';
+  }
+  const stationFreq = (name) => { try { return (window.__stationFreq && window.__stationFreq[name]) || ''; } catch (e) { return ''; } };
+  // The sector-indicator field for any tag style: the short station code (+ frequency during a handoff), or the
+  // station 24Scope itself put there, shortened. Langen SI: when you have the track it shows the next station /
+  // frequency, otherwise the unit that has it. Returns null when there is nothing to show.
+  function siField(a, mine, sec, detail, color) {
+    if (SETTINGS.siStationCode !== false) {
+      const stn = sectorStation(a, mine);
+      if (stn) {
+        const cd = a.controllerData || {};
+        const handing = cd.handoffTo === stn || cd.handoffFrom === stn;
+        let text = stationId(stn);
+        if (SETTINGS.siFrequency !== false && handing) { const f = stationFreq(stn); if (f) text += ' ' + f; }
+        return { ...(sec || { id: 'next_sector_indicator' }), text, dim: false, color: color || (sec && sec.color) };
+      }
+    }
+    if (shown(sec) && !sec.dim && (detail || mine || sec.color || sec.blink)) {
+      const parts = String(sec.text).trim().split(/\s+/);
+      const raw = sec.blink && parts[1] ? parts[1] : parts[0];
+      return { ...sec, text: SETTINGS.siStationCode !== false ? stationId(raw) : raw, color: color || sec.color };
+    }
+    return null;
+  }
+
   function buildVatgerAir(tag, native, h) {
     const a = tag.aircraft, cd = a.controllerData || {}, fp = a.flightplan || {};
     const f = nativeMap(native);
@@ -789,11 +848,8 @@
 
     // Line 1: callsign, SI, (type), wake, ground speed.
     const row1 = [take('callsign') || { id: 'callsign', text: callsignOf(a) }];
-    const sec = take('next_sector_indicator');
-    if (shown(sec) && (!sec.dim || detail)) {
-      const parts = String(sec.text).trim().split(/\s+/);
-      row1.push({ ...sec, text: sec.blink && parts[1] ? parts[1] : parts[0], color: sec.color && sec.blink ? sec.color : G.sectorIndicator });
-    }
+    const siG = siField(a, mine, take('next_sector_indicator'), detail, G.sectorIndicator);
+    if (siG) row1.push(siG);
     if (detail) row1.push({ ...(take('aircraft_type') || { id: 'aircraft_type' }), text: typeOf(a, h), dim: false });
     const wtc = take('wake_turbulence_category');
     let w = shown(wtc) && !wtc.dim ? String(wtc.text).trim().toUpperCase() : '';
@@ -928,7 +984,7 @@
     // Remember the tag under the cursor so keyboard shortcuts know which aircraft they act on.
     if (tag.hovered) window.__hoveredAircraft = { ac: tag.aircraft, t: Date.now() };
     if (VATUK) (window.__acIndex || (window.__acIndex = new Map())).set(String(callsignOf(tag.aircraft)).toUpperCase(), tag.aircraft);
-    if (VATGER) window.__vatgerByPn.set(tag.aircraft.playername, tag.aircraft);
+    window.__vatgerByPn.set(tag.aircraft.playername, tag.aircraft);
     if (!native || !native.rows) return null;
     if (VATUK) return tag.aircraft.isOnGround ? buildVatukGround(tag, native, h) : buildVatukAir(tag, native, h);
     if (VATGER) return tag.aircraft.isOnGround ? buildVatgerGround(tag, native, h) : buildVatgerAir(tag, native, h);
@@ -1296,6 +1352,13 @@
           `if((__h1||__h2)&&!(window.__keepTag&&window.__keepTag(${tag},__h1?${f1}:${f2}))){${tag}['layout']=null;return;}}`);
     }
 
+    // Expose 24Scope's station -> frequency map (built for the Station List), for the sector indicator.
+    if (SETTINGS.siStationCode !== false) {
+      apply('station frequency map',
+        /(\{'station':([\w$]+),'frequency':)([\w$]+)(\[\2\])/,
+        (m, head, stn, freq, idx) => `${head}(window.__stationFreq=${freq})${idx}`);
+    }
+
     return { src, report };
   }
   // Called for a tag 24Scope wants to hide: true keeps it.
@@ -1376,6 +1439,35 @@
 
   // VATGER: count the fill colours the radar uses (to find 24Scope's ground map colours) and change the ones
   // listed in vatger.groundColorMap.
+  function setupAirportDraws() {
+    if (!STAND.on || window.__airportDrawsHooked) return;
+    window.__airportDrawsHooked = true;
+    window.__airportDraws = window.__airportDraws || {};
+    const big = (src) => {
+      if (!src || (typeof HTMLCanvasElement !== 'undefined' && src instanceof HTMLCanvasElement)) return false;
+      const w = src.naturalWidth || src.width || 0, h = src.naturalHeight || src.height || 0;
+      return w >= 200 && h >= 200;
+    };
+    for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
+      if (!C) continue;
+      const di = C.prototype.drawImage;
+      C.prototype.drawImage = function (src) {
+        try {
+          const m = big(src) && /airports\/([a-z0-9]+)\.svg/i.exec(src.currentSrc || src.src || '');
+          if (m) {
+            const a = arguments, nw = src.naturalWidth || src.width, nh = src.naturalHeight || src.height;
+            let sx = 0, sy = 0, sw = nw, sh = nh, dx, dy, dw, dh;
+            if (a.length >= 9) [sx, sy, sw, sh, dx, dy, dw, dh] = [a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]];
+            else if (a.length >= 5) [dx, dy, dw, dh] = [a[1], a[2], a[3], a[4]];
+            else [dx, dy, dw, dh] = [a[1], a[2], nw, nh];
+            window.__airportDraws[m[1].toUpperCase()] = { m: this.getTransform(), sx, sy, sw, sh, dx, dy, dw, dh, nw, nh, url: src.currentSrc || src.src, canvas: this.canvas, t: Date.now() };
+          }
+        } catch (e) {}
+        return di.apply(this, arguments);
+      };
+    }
+  }
+
   function setupVatgerColours() {
     if (!VATGER || window.__vatgerColours) return;
     window.__vatgerColours = true;
@@ -1428,24 +1520,11 @@
       const w = src.naturalWidth || src.videoWidth || src.width || 0, h = src.naturalHeight || src.videoHeight || src.height || 0;
       return w >= 200 && h >= 200;
     };
-    window.__airportDraws = window.__airportDraws || {};
     for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
       if (!C || !('filter' in C.prototype)) continue;
       const di = C.prototype.drawImage;
       C.prototype.drawImage = function (src) {
         if (!bigPicture(src)) return di.apply(this, arguments);
-        // Remember where an airport map is drawn (for finding the stand an aircraft is on).
-        try {
-          const m = /airports\/([a-z0-9]+)\.svg/i.exec(src.currentSrc || src.src || '');
-          if (m) {
-            const a = arguments, nw = src.naturalWidth || src.width, nh = src.naturalHeight || src.height;
-            let sx = 0, sy = 0, sw = nw, sh = nh, dx, dy, dw, dh;
-            if (a.length >= 9) [sx, sy, sw, sh, dx, dy, dw, dh] = [a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]];
-            else if (a.length >= 5) [dx, dy, dw, dh] = [a[1], a[2], a[3], a[4]];
-            else [dx, dy, dw, dh] = [a[1], a[2], nw, nh];
-            window.__airportDraws[m[1].toUpperCase()] = { m: this.getTransform(), sx, sy, sw, sh, dx, dy, dw, dh, nw, nh, url: src.currentSrc || src.src, canvas: this.canvas, t: Date.now() };
-          }
-        } catch (e) {}
         if (!G.groundImageFilter || !/\/airports\//i.test(src.currentSrc || src.src || '')) return di.apply(this, arguments);
         const key = String(src.currentSrc || src.src || (src.constructor && src.constructor.name) || '?').slice(-60);
         if (images.size < 50 || images.has(key)) images.set(key, (images.get(key) || 0) + 1);
@@ -1767,7 +1846,7 @@
   const standLocal = new Map();   // playername -> stand found (shown greyed in the list when it is not saved)
   const standFails = new Map();
   function autoStands() {
-    if (!VATGER || G.autoStand === false || !window.__vatgerByPn || !window.__toScreen || !window.__setStandFn) return;
+    if (!STAND.on || !window.__vatgerByPn || !window.__toScreen || !window.__setStandFn) return;
     const now = Date.now();
     for (const a of window.__vatgerByPn.values()) {
       try {
@@ -1784,49 +1863,67 @@
         const m = aircraftOnMap(a, d, st);
         if (!m) continue;
         const near = nearestStands(st, m);
-        const ok = near[0] && near[0].d < (G.standMaxDistance || 8) && (!near[1] || near[0].d < near[1].d * 0.8);
-        if (ok) {
-          standLocal.set(a.playername, near[0].name);   // always shown on your own screen (grey) in the departure list
-          // Saved for everyone through 24Scope, unless that did not stick before (as observer 24Scope does not
-          // keep it, and trying again would only make the stand flicker).
-          if ((standFails.get(a.playername) || 0) < 1) {
-            standLastTry.set(a.playername, now);
-            window.__setStandFn(a, near[0].name);
-            setTimeout(() => {
-              const dl2 = (a.controllerData && a.controllerData.departureListData) || {};
-              if (!dl2.stand) standFails.set(a.playername, (standFails.get(a.playername) || 0) + 1);
-            }, 4000);
-          }
+        const ok = near[0] && near[0].d < STAND.maxDistance && (!near[1] || near[0].d < near[1].d * 0.8);
+        if (!ok) continue;
+        standLocal.set(a.playername, near[0].name);   // always shown on your own screen (grey) in the departure list
+        // Saving goes through 24Scope. The very first save is a probe: if it does not stick (you are an observer,
+        // 24Scope shows "Observers cannot make changes"), saving is switched off for the rest of the session, so
+        // there is only ever one message and the stand is only shown locally from then on.
+        if (standSave === -1) continue;                 // known observer / cannot save: local only
+        if (standSave === 0) {
+          if (standProbing) continue;                   // one probe at a time
+          standProbing = true;
+          standLastTry.set(a.playername, now);
+          window.__setStandFn(a, near[0].name);
+          setTimeout(() => {
+            const dl2 = (a.controllerData && a.controllerData.departureListData) || {};
+            standSave = dl2.stand ? 1 : -1;
+            standProbing = false;
+          }, 4000);
+          continue;
         }
+        // Saving works: fill in every eligible aircraft, once each.
+        if (now - (standLastTry.get(a.playername) || 0) < 15000) continue;
+        standLastTry.set(a.playername, now);
+        window.__setStandFn(a, near[0].name);
       } catch (e) {}
     }
   }
+  let standSave = 0, standProbing = false;   // 0 = not tried, 1 = saving works, -1 = cannot save (observer)
 
   const standDone = new Set();
-  function fillStand(cells, kinds) {
-    if (!VATGER || G.autoStand === false) return;
-    const si = kinds.indexOf('stand'), ci = kinds.indexOf('callsign');
-    if (si < 0 || ci < 0) return;
-    const inp = cells[si] && cells[si].querySelector('input');
-    if (inp) {
-      // The stand found on the map, as grey placeholder text while the field is empty (display only).
-      const acx = acByCallsign(cellText(cells[ci]));
-      const loc = acx ? standLocal.get(acx.playername) || '' : '';
-      if (inp.placeholder !== loc) inp.placeholder = loc;
-    }
-    if (!inp || inp.value.trim() || document.activeElement === inp) return;
-    const ac = acByCallsign(cellText(cells[ci]));
-    if (!ac || standDone.has(ac.playername)) return;
-    const dl = (ac.controllerData && ac.controllerData.departureListData) || {};
-    if (dl.stand) return;
-    const pe = pilotEntry(ac);
-    const gate = pe && (pe.gate || pe.stand || pe.parking);
-    if (!gate) return;
-    standDone.add(ac.playername);
-    inp.value = String(gate);
-    for (const t of ['input', 'change']) inp.dispatchEvent(new Event(t, { bubbles: true }));
-    inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
-    inp.dispatchEvent(new Event('blur'));
+  // The departure list of any style: show the stand found on the map as grey placeholder text while the field is
+  // empty, and (test mode) as a value. Scans the list itself, so it works in every style. Nothing is sent here.
+  function setupStandList() {
+    if (!STAND.on || window.__standList) return;
+    window.__standList = true;
+    const colIndex = (root, cls, re) => {
+      const header = root.querySelector('thead tr') || root.querySelector('tr');
+      if (!header) return [-1, null];
+      const cols = [...header.children];
+      return [cols.findIndex((c) => (c.classList && c.classList.contains(cls)) || re.test((c.textContent || '').trim())), header];
+    };
+    setInterval(() => {
+      try {
+        for (const root of document.querySelectorAll('[data-tutorial~="departure-list"]')) {
+          const [si, header] = colIndex(root, 'stand', /^STAND$/i);
+          const [ci] = colIndex(root, 'callsign', /^(C\/?S|CALLSIGN)$/i);
+          if (si < 0 || ci < 0 || !header) continue;
+          for (const row of root.querySelectorAll('tbody tr')) {
+            const cells = row.children;
+            if (cells.length <= Math.max(si, ci) || row === header) continue;
+            const inp = cells[si].querySelector('input');
+            if (!inp) continue;
+            const ac = acByCallsign((cells[ci].textContent || '').trim());
+            const loc = ac ? standLocal.get(ac.playername) || '' : '';
+            if (inp.placeholder !== loc) inp.placeholder = loc;
+            if (STAND.localTest && loc && !inp.value.trim() && document.activeElement !== inp) {
+              inp.value = loc; inp.setAttribute('data-es-standtest', '');
+            }
+          }
+        }
+      } catch (e) {}
+    }, 600);
   }
   function squawkState(cells, kinds) {
     const ai = kinds.indexOf('squawk');
@@ -1883,14 +1980,12 @@
             const cells = [...row.children];
             cells.forEach((cell, i) => mark(cell, 'data-es-col', kinds[i]));
             squawkState(cells, kinds);
-            fillStand(cells, kinds);
           }
         }
       } catch (e) {}
     };
     setInterval(tick, 500);
     tick();
-    if (VATGER) setInterval(autoStands, 2000);
   }
 
   // ---------- Tag lists and menus stay on the screen ----------
@@ -2530,7 +2625,7 @@
 
   window.__topskyBuild = builder;
   window.__topskyPatchBundle = patchBundle;
-  if (window.__topskyTestMode) window.__topskyTest = { addCss, setupTagMenu, setupStatusNames, setupRemarkDot, setupFont, setupVatukDrawing, setupVatgerColours, setupVatukLists, setupPopupClamp, setupQdmHold, VATUK };
+  if (window.__topskyTestMode) window.__topskyTest = { addCss, setupTagMenu, setupStatusNames, setupRemarkDot, setupFont, setupVatukDrawing, setupVatgerColours, setupAirportDraws, setupStandList, autoStands, setupVatukLists, setupPopupClamp, setupQdmHold, VATUK };
 
   // ---------- Loader ----------
   // Works no matter when Tampermonkey injects this script (before, during or after page parsing):
@@ -2549,6 +2644,9 @@
     setupFont();
     setupVatukDrawing();
     setupVatgerColours();
+    setupAirportDraws();
+    setupStandList();
+    if (STAND.on) setInterval(autoStands, 2000);
     const html = await fetch(location.href, { cache: 'no-store' }).then((r) => r.text());
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const tag = [...doc.querySelectorAll('script[src]')].find((s) => BUNDLE_RE.test(s.getAttribute('src') || ''));
