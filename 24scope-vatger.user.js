@@ -1,9 +1,13 @@
 // ==UserScript==
 // @name         24Scope – VATGER Langen Radar style
 // @namespace    https://24scope.zedruc.net/vatger
-// @version      1.2.4
-// @description  Makes 24Scope look like the VATSIM Germany Langen Radar (EuroScope TopSky) profile: light grey radar, tags coloured by state, Langen tag layout, light TopSky menus and lists.
+// @version      1.2.5
+// @description  Makes 24Scope look like the VATSIM Germany Langen Radar (EDGG) EuroScope TopSky profile (Langen Radar sector only): light grey radar, tags coloured by state, Langen tag layout, light TopSky menus and lists.
 // @author       boris020
+// @homepageURL  https://github.com/borisaaaa/24scope-vatger-langen
+// @supportURL   https://github.com/borisaaaa/24scope-vatger-langen/issues
+// @updateURL    https://raw.githubusercontent.com/borisaaaa/24scope-vatger-langen/main/24scope-vatger.user.js
+// @downloadURL  https://raw.githubusercontent.com/borisaaaa/24scope-vatger-langen/main/24scope-vatger.user.js
 // @match        https://24scope.zedruc.net/*
 // @run-at       document-start
 // @grant        none
@@ -13,6 +17,8 @@
 // The release notes and the "Latest changes" part of the README are taken from this block.
 // Newest version first; one "// - ..." line per change.
 //
+// 1.2.5
+// - Links and updates point to the 24scope-vatger-langen repository
 // 1.2.4
 // - Aircraft menu: Free is the first item under More
 // 1.2.3
